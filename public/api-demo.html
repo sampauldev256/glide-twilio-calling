@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Glide API Integration Demo</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .api-demo {
+            background: #f0f8ff;
+            border: 2px solid #4a90e2;
+            border-radius: 12px;
+            padding: 25px;
+            margin: 20px 0;
+        }
+        
+        .contact-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+            background: #f9f9f9;
+        }
+        
+        .call-button {
+            background: #007AFF;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+        
+        .call-button:hover {
+            background: #0056b3;
+        }
+        
+        .call-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .api-config {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .code-block {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            padding: 15px;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 14px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+        
+        .success-message {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        
+        .error-message {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>📱 Glide API Call Integration</h1>
+    
+    <div class="api-demo">
+        <h2>🚀 New API-Based Integration</h2>
+        <p>Now drivers can call contacts using Glide's <strong>API Call</strong> action instead of opening URLs directly!</p>
+        
+        <h3>✨ How It Works:</h3>
+        <ol>
+            <li>Driver clicks "Call" button in Glide</li>
+            <li>Glide sends API call with phone number to your server</li>
+            <li>Server processes the request and opens phone interface</li>
+            <li>Phone interface automatically dials the number</li>
+        </ol>
+    </div>
+
+    <div class="api-config">
+        <h2>⚙️ Glide Configuration</h2>
+        
+        <h3>Method 1: API Call with JSON Response (Recommended)</h3>
+        <p>Configure your Glide button with these settings:</p>
+        
+        <ul>
+            <li><strong>Action:</strong> Call API</li>
+            <li><strong>Method:</strong> POST</li>
+            <li><strong>Endpoint:</strong> <code>https://yourdomain.com/initiate-call</code></li>
+            <li><strong>Body:</strong> JSON</li>
+        </ul>
+        
+        <p><strong>JSON Body Template:</strong></p>
+        <div class="code-block">
+{
+  "phoneNumber": "[Phone Number Column]",
+  "driverName": "[Driver Name Column]",
+  "contactName": "[Contact Name Column]"
+}
+        </div>
+        
+        <h3>Method 2: API Call with Direct Redirect</h3>
+        <p>For simpler integration that immediately opens the phone interface:</p>
+        
+        <ul>
+            <li><strong>Action:</strong> Call API</li>
+            <li><strong>Method:</strong> POST</li>
+            <li><strong>Endpoint:</strong> <code>https://yourdomain.com/call-redirect</code></li>
+            <li><strong>Body:</strong> JSON (same as above)</li>
+        </ul>
+    </div>
+
+    <h2>📞 API Demo</h2>
+    <p>Test the API integration with these example contacts:</p>
+    
+    <div class="contact-card">
+        <h3>🚛 John Smith - ABC Transport</h3>
+        <p><strong>Phone:</strong> +1 (555) 123-4567</p>
+        <p><strong>Driver:</strong> Mike Johnson</p>
+        <button class="call-button" onclick="testApiCall('+15551234567', 'Mike Johnson', 'John Smith - ABC Transport')">
+            📞 Test API Call
+        </button>
+        <div id="result-1"></div>
+    </div>
+    
+    <div class="contact-card">
+        <h3>🏭 Sarah Wilson - XYZ Logistics</h3>
+        <p><strong>Phone:</strong> +1 (555) 987-6543</p>
+        <p><strong>Driver:</strong> Lisa Chen</p>
+        <button class="call-button" onclick="testApiCall('+15559876543', 'Lisa Chen', 'Sarah Wilson - XYZ Logistics')">
+            📞 Test API Call
+        </button>
+        <div id="result-2"></div>
+    </div>
+    
+    <div class="contact-card">
+        <h3>📦 Robert Davis - FastShip Inc</h3>
+        <p><strong>Phone:</strong> +1 (555) 456-7890</p>
+        <p><strong>Driver:</strong> Carlos Rodriguez</p>
+        <button class="call-button" onclick="testApiCall('+15554567890', 'Carlos Rodriguez', 'Robert Davis - FastShip Inc')">
+            📞 Test API Call
+        </button>
+        <div id="result-3"></div>
+    </div>
+
+    <div class="api-config">
+        <h2>🔧 API Response Format</h2>
+        <p>The <code>/initiate-call</code> endpoint returns:</p>
+        
+        <div class="code-block">
+{
+  "success": true,
+  "message": "Call initiated successfully",
+  "phoneUrl": "/phone.html?to=+15551234567&driver=Mike&contact=John",
+  "sessionId": "call_1696454400000",
+  "formattedNumber": "+15551234567"
+}
+        </div>
+        
+        <p>Your Glide app can use this response to:</p>
+        <ul>
+            <li>Show success/error messages</li>
+            <li>Log call attempts</li>
+            <li>Open the phone interface URL manually if needed</li>
+        </ul>
+    </div>
+
+    <div class="api-config">
+        <h2>🎯 Glide Column Mapping</h2>
+        <p>Map your Glide table columns to the API fields:</p>
+        
+        <table style="width: 100%; border-collapse: collapse; margin: 15px 0;">
+            <tr style="background: #f8f9fa;">
+                <th style="border: 1px solid #dee2e6; padding: 12px; text-align: left;">API Field</th>
+                <th style="border: 1px solid #dee2e6; padding: 12px; text-align: left;">Glide Column Example</th>
+                <th style="border: 1px solid #dee2e6; padding: 12px; text-align: left;">Description</th>
+            </tr>
+            <tr>
+                <td style="border: 1px solid #dee2e6; padding: 12px;"><code>phoneNumber</code></td>
+                <td style="border: 1px solid #dee2e6; padding: 12px;">[Contact Phone]</td>
+                <td style="border: 1px solid #dee2e6; padding: 12px;">The phone number to dial</td>
+            </tr>
+            <tr>
+                <td style="border: 1px solid #dee2e6; padding: 12px;"><code>driverName</code></td>
+                <td style="border: 1px solid #dee2e6; padding: 12px;">[Driver Name]</td>
+                <td style="border: 1px solid #dee2e6; padding: 12px;">Current driver's name</td>
+            </tr>
+            <tr>
+                <td style="border: 1px solid #dee2e6; padding: 12px;"><code>contactName</code></td>
+                <td style="border: 1px solid #dee2e6; padding: 12px;">[Contact Name]</td>
+                <td style="border: 1px solid #dee2e6; padding: 12px;">Contact person's name</td>
+            </tr>
+        </table>
+    </div>
+
+    <script>
+        let callCounter = 1;
+
+        async function testApiCall(phoneNumber, driverName, contactName) {
+            const resultId = 'result-' + callCounter++;
+            const resultDiv = document.getElementById(resultId) || 
+                             document.querySelectorAll('[id^="result-"]')[callCounter - 2];
+            
+            // Clear previous results
+            if (resultDiv) {
+                resultDiv.innerHTML = '<p style="color: #666; margin-top: 10px;">⏳ Sending API call...</p>';
+            }
+
+            try {
+                const response = await fetch('/initiate-call', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        phoneNumber: phoneNumber,
+                        driverName: driverName,
+                        contactName: contactName
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    if (resultDiv) {
+                        resultDiv.innerHTML = `
+                            <div class="success-message">
+                                ✅ <strong>API Call Successful!</strong><br>
+                                Session ID: ${data.sessionId}<br>
+                                Formatted Number: ${data.formattedNumber}
+                            </div>
+                        `;
+                    }
+                    
+                    // Open the phone interface in a new tab
+                    window.open(data.phoneUrl, '_blank');
+                    
+                } else {
+                    if (resultDiv) {
+                        resultDiv.innerHTML = `
+                            <div class="error-message">
+                                ❌ <strong>API Call Failed:</strong> ${data.error}
+                            </div>
+                        `;
+                    }
+                }
+
+            } catch (error) {
+                console.error('API call error:', error);
+                if (resultDiv) {
+                    resultDiv.innerHTML = `
+                        <div class="error-message">
+                            ❌ <strong>Network Error:</strong> ${error.message}
+                        </div>
+                    `;
+                }
+            }
+        }
+
+        // Reset result counters when page loads
+        window.addEventListener('load', function() {
+            callCounter = 1;
+        });
+    </script>
+</body>
+</html>

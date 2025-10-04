@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Call Interface</title>
+    <script src="https://sdk.twilio.com/js/client/v1.13/twilio.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        .phone-container {
+            background: rgba(255,255,255,0.1);
+            padding: 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .status {
+            font-size: 24px;
+            margin: 20px 0;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .phone-number {
+            font-size: 28px;
+            font-weight: bold;
+            margin: 15px 0;
+            color: #FFD700;
+        }
+        
+        .controls {
+            margin-top: 30px;
+        }
+        
+        button {
+            background: #ff4757;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        button:hover {
+            background: #ff3838;
+            transform: translateY(-2px);
+        }
+        
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .error {
+            background: rgba(255, 71, 87, 0.2);
+            border: 1px solid #ff4757;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        
+        .success {
+            background: rgba(46, 213, 115, 0.2);
+            border: 1px solid #2ed573;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        
+        #call-info {
+            margin: 20px 0;
+        }
+        
+        #driver-name, #contact-name {
+            font-size: 18px;
+            margin: 8px 0;
+            opacity: 0.9;
+        }
+        
+        #driver-name::before {
+            content: "👤 Driver: ";
+            font-weight: bold;
+        }
+        
+        #contact-name::before {
+            content: "📋 Contact: ";
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="phone-container">
+        <h1>📞 Driver Call Interface</h1>
+        
+        <div id="call-info">
+            <div id="driver-name"></div>
+            <div id="contact-name"></div>
+        </div>
+        
+        <div id="status" class="status">
+            <div class="loading"></div>
+            <span style="margin-left: 10px;">Initializing...</span>
+        </div>
+        
+        <div id="phone-number" class="phone-number"></div>
+        
+        <div class="controls">
+            <button id="hangup-btn" onclick="hangUp()" disabled>
+                🔴 Hang Up
+            </button>
+        </div>
+        
+        <div id="error-message"></div>
+    </div>
+
+    <script>
+        let device;
+        let currentConnection;
+        let toNumber;
+
+        // Get phone number and other parameters from URL
+        function getUrlParameters() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return {
+                phoneNumber: urlParams.get('to') || urlParams.get('number') || urlParams.get('phone'),
+                driverName: urlParams.get('driver'),
+                contactName: urlParams.get('contact'),
+                sessionId: urlParams.get('session')
+            };
+        }
+
+        // Display call information
+        function displayCallInfo(params) {
+            if (params.driverName) {
+                document.getElementById('driver-name').textContent = params.driverName;
+            }
+            
+            if (params.contactName) {
+                document.getElementById('contact-name').textContent = params.contactName;
+            }
+            
+            if (params.sessionId) {
+                console.log('Call Session ID:', params.sessionId);
+            }
+        }
+
+        // Update status display
+        function updateStatus(message, type = 'info') {
+            const statusElement = document.getElementById('status');
+            const errorElement = document.getElementById('error-message');
+            
+            // Clear previous error messages
+            errorElement.innerHTML = '';
+            
+            if (type === 'error') {
+                errorElement.innerHTML = `<div class="error">${message}</div>`;
+                statusElement.innerHTML = '❌ Call Failed';
+            } else if (type === 'success') {
+                statusElement.innerHTML = `✅ ${message}`;
+            } else {
+                statusElement.innerHTML = message;
+            }
+        }
+
+        // Initialize Twilio Device
+        async function initializeDevice() {
+            try {
+                const params = getUrlParameters();
+                toNumber = params.phoneNumber;
+                
+                // Display call information
+                displayCallInfo(params);
+                
+                if (!toNumber) {
+                    updateStatus('No phone number provided', 'error');
+                    return;
+                }
+                
+                // Display the number we're calling
+                document.getElementById('phone-number').textContent = toNumber;
+                
+                updateStatus('🔗 Getting connection...');
+                
+                // Fetch Twilio access token
+                const response = await fetch('/get-token');
+                if (!response.ok) {
+                    throw new Error(`Failed to get token: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                updateStatus('📱 Connecting to Twilio...');
+                
+                // Initialize Twilio Device
+                device = new Twilio.Device(data.token, {
+                    debug: true,
+                    codecPreferences: ['opus', 'pcmu']
+                });
+
+                // Device event handlers
+                device.on('ready', function() {
+                    updateStatus('🚀 Ready to call!', 'success');
+                    // Auto-dial the number after device is ready
+                    setTimeout(() => {
+                        makeCall(toNumber);
+                    }, 1000);
+                });
+
+                device.on('error', function(error) {
+                    console.error('Device error:', error);
+                    updateStatus(`Device error: ${error.message}`, 'error');
+                });
+
+                device.on('connect', function(connection) {
+                    currentConnection = connection;
+                    updateStatus(`📞 Connected to ${toNumber}`, 'success');
+                    document.getElementById('hangup-btn').disabled = false;
+                });
+
+                device.on('disconnect', function() {
+                    currentConnection = null;
+                    updateStatus('📵 Call ended');
+                    document.getElementById('hangup-btn').disabled = true;
+                    
+                    // Optional: Close the window after call ends
+                    setTimeout(() => {
+                        if (confirm('Call ended. Close this window?')) {
+                            window.close();
+                        }
+                    }, 2000);
+                });
+
+                device.on('incoming', function(connection) {
+                    console.log('Incoming call from:', connection.parameters.From);
+                    // Handle incoming calls if needed
+                });
+
+                // Setup the device
+                device.setup();
+                
+            } catch (error) {
+                console.error('Initialization error:', error);
+                updateStatus(`Connection failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Make outgoing call
+        function makeCall(number) {
+            if (!device) {
+                updateStatus('Device not ready', 'error');
+                return;
+            }
+
+            try {
+                updateStatus(`📞 Calling ${number}...`);
+                
+                const connection = device.connect({
+                    To: number
+                });
+
+                connection.on('accept', function() {
+                    updateStatus(`🗣️ Call in progress with ${number}`, 'success');
+                });
+
+                connection.on('cancel', function() {
+                    updateStatus('📵 Call was cancelled');
+                });
+
+                connection.on('disconnect', function() {
+                    updateStatus('📵 Call disconnected');
+                });
+
+                connection.on('error', function(error) {
+                    console.error('Connection error:', error);
+                    updateStatus(`Call failed: ${error.message}`, 'error');
+                });
+
+            } catch (error) {
+                console.error('Call error:', error);
+                updateStatus(`Failed to make call: ${error.message}`, 'error');
+            }
+        }
+
+        // Hang up current call
+        function hangUp() {
+            if (currentConnection) {
+                currentConnection.disconnect();
+            } else if (device) {
+                device.disconnectAll();
+            }
+        }
+
+        // Initialize when page loads
+        window.addEventListener('load', initializeDevice);
+
+        // Handle page unload
+        window.addEventListener('beforeunload', function() {
+            if (currentConnection) {
+                currentConnection.disconnect();
+            }
+        });
+    </script>
+</body>
+</html>
